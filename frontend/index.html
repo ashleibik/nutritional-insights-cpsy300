@@ -8,16 +8,62 @@
 
     <link rel="stylesheet" href="style.css">
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="script.js" defer></script>
 </head>
 
 <body>
     <header class="site-header">
         <h1>Nutritional Insights</h1>
+
+        <!-- Shown only after login (top right corner) -->
+        <div id="userBar" class="user-bar" hidden>
+            <span id="userName" class="user-name"></span>
+            <button id="logoutBtn" type="button" class="logout-btn">Logout</button>
+        </div>
     </header>
 
-    <main class="container">
+    <!-- ============================ LOGIN / REGISTER ============================ -->
+    <main id="authView" class="auth-view" hidden>
+        <section class="auth-card">
+            <h2 id="authTitle">Login</h2>
+            <p class="subtitle">Log in or create an account to see the dashboard.</p>
+
+            <div class="auth-tabs" role="tablist">
+                <button id="loginTab" type="button" class="tab active" role="tab">Login</button>
+                <button id="registerTab" type="button" class="tab" role="tab">Register</button>
+            </div>
+
+            <form id="authForm" novalidate>
+                <label id="nameField" class="field" hidden>
+                    Name
+                    <input id="authName" type="text" autocomplete="name" placeholder="Your name">
+                </label>
+
+                <label class="field">
+                    Email
+                    <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+                </label>
+
+                <label class="field">
+                    Password
+                    <input id="authPassword" type="password" autocomplete="current-password"
+                        placeholder="At least 8 characters" required>
+                </label>
+
+                <button id="authSubmit" type="submit" class="auth-submit">Login</button>
+            </form>
+
+            <div class="divider"><span>or</span></div>
+
+            <button id="githubBtn" type="button" class="github-btn">Login with GitHub</button>
+
+            <p id="authMessage" class="auth-message" role="alert"></p>
+        </section>
+    </main>
+
+    <!-- ============================ DASHBOARD ============================ -->
+    <main id="dashboardView" class="container" hidden>
         <h2>Explore Nutritional Insights</h2>
         <p class="subtitle">
             Explore dietary patterns and nutritional data.
@@ -39,15 +85,6 @@
             </article>
 
             <article class="chart-card">
-                <h3>Heatmap</h3>
-                <div class="chart-container">
-                    <p id="heatmapStatus">
-                        Heatmap data is not yet available.
-                    </p>
-                </div>
-            </article>
-
-            <article class="chart-card">
                 <h3>Pie Chart</h3>
                 <div class="chart-container">
                     <canvas id="pieChart"></canvas>
@@ -59,8 +96,6 @@
             <h2>Filters and Data Interaction</h2>
 
             <div class="filter-controls">
-                <input type="text" id="dietSearch" placeholder="Search by Diet Type" aria-label="Search by Diet Type">
-
                 <select id="dietFilter" aria-label="Diet Type">
                     <option value="all">All Diet Types</option>
                     <option value="dash">DASH</option>
@@ -70,53 +105,61 @@
                     <option value="vegan">Vegan</option>
                 </select>
 
-                <button id="refreshBtn" type="button">
-                    Refresh
-                </button>
+                <button id="refreshBtn" type="button">Refresh</button>
             </div>
 
-            <p id="loadingStatus" role="status">
-                Ready to load nutritional data.
-            </p>
-
-            <p id="executionTime">
-                Execution Time: --
-            </p>
-
-            <p id="processedAt">
-                Data last processed: --
-            </p>
+            <p id="loadingStatus" role="status">Ready to load nutritional data.</p>
+            <p id="executionTime">Execution Time: --</p>
+            <p id="processedAt">Data last processed: --</p>
+            <p id="cacheSource">Data source: --</p>
         </section>
 
-        <section class="api-section">
-            <h2>API Data Interaction</h2>
+        <!-- Recipe search with pagination (GET /api/recipes) -->
+        <section class="recipes-section">
+            <h2>Search Recipes</h2>
 
-            <div class="api-buttons">
-                <button id="insightsBtn" type="button">
-                    Get Nutritional Insights
-                </button>
+            <div class="filter-controls">
+                <input id="recipeSearch" type="search" placeholder="Search by recipe or cuisine"
+                    aria-label="Search recipes by keyword">
 
-                <button id="recipesBtn" type="button" disabled>
-                    Get Recipes
-                </button>
+                <select id="recipeDiet" aria-label="Recipe diet type">
+                    <option value="all">All Diet Types</option>
+                    <option value="dash">DASH</option>
+                    <option value="keto">Keto</option>
+                    <option value="mediterranean">Mediterranean</option>
+                    <option value="paleo">Paleo</option>
+                    <option value="vegan">Vegan</option>
+                </select>
 
-                <button id="clustersBtn" type="button" disabled>
-                    Get Clusters
-                </button>
+                <select id="pageSize" aria-label="Results per page">
+                    <option value="10">10 per page</option>
+                    <option value="25">25 per page</option>
+                    <option value="50">50 per page</option>
+                </select>
             </div>
 
-            <p class="api-note">
-                Recipes and clusters endpoints are pending confirmation.
-            </p>
-        </section>
+            <p id="recipeStatus" class="recipe-status" role="status"></p>
 
-        <section class="pagination-section">
-            <h2>Pagination</h2>
+            <div class="table-wrap">
+                <table class="recipe-table">
+                    <thead>
+                        <tr>
+                            <th>Recipe</th>
+                            <th>Diet</th>
+                            <th>Cuisine</th>
+                            <th class="num">Protein (g)</th>
+                            <th class="num">Carbs (g)</th>
+                            <th class="num">Fat (g)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recipeRows"></tbody>
+                </table>
+            </div>
 
             <div class="pagination-controls">
-                <button type="button" disabled>Previous</button>
-                <span>Page 1</span>
-                <button type="button" disabled>Next</button>
+                <button id="prevPage" type="button" disabled>Previous</button>
+                <span id="pageInfo">Page 1</span>
+                <button id="nextPage" type="button" disabled>Next</button>
             </div>
         </section>
     </main>
