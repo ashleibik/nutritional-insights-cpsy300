@@ -1,4 +1,4 @@
-﻿import io
+import io
 import json
 import logging
 import os
@@ -11,6 +11,8 @@ import azure.functions as func
 import pandas as pd
 from azure.cosmos import CosmosClient
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
+
+from auth_utils import get_current_user, unauthorized
 
 data_bp = func.Blueprint()
 
@@ -188,6 +190,10 @@ def get_current_cache():
     auth_level=func.AuthLevel.ANONYMOUS
 )
 def insights(req: func.HttpRequest) -> func.HttpResponse:
+    # Only logged-in users (valid token) can see the dashboard data.
+    if get_current_user(req) is None:
+        return unauthorized()
+
     start = time.perf_counter()
     diet = (req.params.get("diet") or "all").strip().lower()
 
@@ -248,6 +254,9 @@ def insights(req: func.HttpRequest) -> func.HttpResponse:
     auth_level=func.AuthLevel.ANONYMOUS
 )
 def recipes(req: func.HttpRequest) -> func.HttpResponse:
+    if get_current_user(req) is None:
+        return unauthorized()
+
     diet = (req.params.get("diet") or "all").strip().lower()
     keyword = (req.params.get("q") or "").strip().lower()
 
